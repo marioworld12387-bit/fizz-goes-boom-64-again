@@ -1,0 +1,63 @@
+
+name: Build Fizz Goes Boom 64
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download project
+        uses: actions/checkout@v4
+
+      - name: Extract project
+        run: |
+          mkdir project
+          unzip -q fizz-goes-boom-n64.zip -d project
+
+      - name: Build N64 ROM
+        run: |
+          makefile="$(find project -type f \( -name Makefile -o -name makefile \) -print -quit)"
+
+          if [ -z "$makefile" ]; then
+            echo "::error::No Makefile found inside the ZIP"
+            exit 1
+          fi
+
+          project_dir="$(dirname "$makefile")"
+          relative_dir="${project_dir#project}"
+          relative_dir="${relative_dir#/}"
+
+          workdir="/workspace"
+          if [ -n "$relative_dir" ]; then
+            workdir="$workdir/$relative_dir"
+          fi
+
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE/project:/workspace" \
+            -w "$workdir" \
+            ghcr.io/dragonminded/libdragon:latest \
+            make
+
+      - name: Collect ROM
+        run: |
+          mkdir -p output
+          find project -type f -name '*.z64' -exec cp {} output/ \;
+
+          if ! compgen -G "output/*.z64" > /dev/null; then
+            echo "::error::No N64 ROM was generated"
+            exit 1
+          fi
+
+      - name: Upload N64 ROM
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fizz-Goes-Boom-64
+          path: output/*.z64
