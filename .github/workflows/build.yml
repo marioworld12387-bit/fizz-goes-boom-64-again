@@ -37,6 +37,7 @@ jobs:
           docker build -t libdragon-toolchain ./libdragon-sdk
 
 
+
       - name: Build N64 ROM
         run: |
           makefile="$(find project -type f \( -name Makefile -o -name makefile \) -print -quit)"
@@ -57,13 +58,11 @@ jobs:
 
           docker run --rm \
             -v "$GITHUB_WORKSPACE/project:/workspace" \
-            -v "$GITHUB_WORKSPACE/libdragon-sdk:/libdragon-sdk:ro" \
+            -v "$GITHUB_WORKSPACE/libdragon-sdk:/libdragon-sdk" \
             -w "$workdir" \
             libdragon-toolchain \
-            bash -lc 'mkdir -p /n64_toolchain/include && cp /libdragon-sdk/n64.mk /n64_toolchain/include/n64.mk && make'
+            bash -lc 'make -C /libdragon-sdk install && make'
 
-
-      - name: Collect ROM
         run: |
           mkdir -p output
           find project -type f -name '*.z64' -exec cp {} output/ \;
